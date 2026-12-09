@@ -25,6 +25,7 @@ jobs:
         run: |
           curl -fsSLO https://openwebarcade.com/cli/openwebarcade.mjs
           node openwebarcade.mjs check app
+          grep -q 'OWA' app/main.js || { echo 'score call missing from the build'; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: openwebarcade-build
