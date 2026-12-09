@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      OWA_RELEASE_KEY: ${{ secrets.OWA_RELEASE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +31,4 @@ jobs:
           path: app
       - name: Ship to Open Web Arcade
         if: ${{ env.OWA_RELEASE_KEY != '' }}
-        env:
-          OWA_RELEASE_KEY: ${{ secrets.OWA_RELEASE_KEY }}
         run: node openwebarcade.mjs ship app --game xiicur-surviivors --label "owa-${GITHUB_SHA::7}" --wait
