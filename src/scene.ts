@@ -8,7 +8,7 @@ import { loadHud, unloadHud } from "./hud"
 import { loadMob, unloadMob } from "./mob"
 import { Observable } from "./observables"
 import { playTheme, stopTheme } from "./sound"
-import { resetStats } from "./stat"
+import { resetStats, stats } from "./stat"
 import { loadText, unloadText } from "./text"
 import { loadWeapon, unloadWeapon } from "./weapon"
 
@@ -69,6 +69,8 @@ export const startGame = () => {
 }
 
 export const endGame = () => {
+    // Open Web Arcade: report the run's score (enemies defeated) once, as the game-over screen opens.
+    if (stats.score > 0) (window as any).OWA?.score?.(stats.score, { unit: "pts" })
     unloadGameEntities()
     scene = Scene.gameover
     obsEmit(Observable.scene, scene)
