@@ -14,20 +14,30 @@ const entities = {
 
 let freePool: number[] = []
 
-let unloadPhysics: () => void
-let unloadRender: () => void
+let unloadPhysics: (() => void) | undefined
+let unloadRender: (() => void) | undefined
 
 export const unloadText = () => {
-    unloadPhysics()
-    unloadRender()
+    unloadPhysics?.()
+    unloadRender?.()
+    unloadPhysics = undefined
+    unloadRender = undefined
 }
 
 export const loadText = () => {
+    unloadText()
+    entities.x = []
+    entities.y = []
+    entities.dur = []
+    entities.str = []
+    entities.active = []
+    freePool = []
     unloadPhysics = addPhysicsComp((dt) => {
         iterEnts((id, x, y, str, dur) => {
             entities.dur[id] += dt
             if (entities.dur[id] >= UI_TEXT_DURATION) {
                 entities.active[id] = false
+                freePool.push(id)
             }
         })
     })

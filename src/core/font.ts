@@ -327,7 +327,77 @@ const letters: Record<string, number[][]> = {
         [0],
         [1],
     ],
+    '[':[
+        [1, 1],
+        [1],
+        [1],
+        [1],
+        [1, 1],
+    ],
+    ']':[
+        [1, 1],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [1, 1],
+    ],
+    '(':[
+        [0, 1],
+        [1],
+        [1],
+        [1],
+        [0, 1],
+    ],
+    ')':[
+        [1],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [1],
+    ],
+    ',':[
+        [],
+        [],
+        [],
+        [0, 1],
+        [1],
+    ],
+    '>':[
+        [1],
+        [0, 1],
+        [0, 0, 1],
+        [0, 1],
+        [1],
+    ],
+    '<':[
+        [0, 0, 1],
+        [0, 1],
+        [1],
+        [0, 1],
+        [0, 0, 1],
+    ],
 };
+
+export const measureFont = (str: string, size = FONT_SIZE) => {
+    const up = str.toUpperCase()
+    let maxW = 0
+    let currW = 0
+    for (let i = 0; i < up.length; i++) {
+        const ch = up[i]
+        if (ch === "\n") {
+            maxW = Math.max(maxW, currW > 0 ? currW - size : 0)
+            currW = 0
+            continue
+        }
+        const letter = letters[ch] ?? letters[str[i]] ?? letters[" "]
+        let w = 0
+        for (let r = 0; r < letter.length; r++) {
+            w = Math.max(w, letter[r].length * size)
+        }
+        currW += w + size
+    }
+    return Math.max(maxW, currW > 0 ? currW - size : 0)
+}
 
 export const renderFont = (
     ctx: CanvasRenderingContext2D,
@@ -337,29 +407,64 @@ export const renderFont = (
     y: number,
 ) => {
     let currX = x
+    let currY = y
     for (let i = 0; i < str.length; i++) {
-        const letter = letters[str[i]]
-        let currY = y
+        const ch = str[i]
+        if (ch === "\n") {
+            currY += size * 6
+            currX = x
+            continue
+        }
+        const letter = letters[ch] ?? letters[ch.toUpperCase()] ?? letters[" "]
+        let lineY = currY
         let addX = 0
-        for (let y = 0; y < letter.length; y++) {
-            let row = letter[y]
-            for (let x = 0; x < row.length; x++) {
-                if (row[x]) {
-                    ctx.fillRect(currX + x * size, currY, size, size)
+        for (let rowIdx = 0; rowIdx < letter.length; rowIdx++) {
+            const row = letter[rowIdx]
+            for (let colIdx = 0; colIdx < row.length; colIdx++) {
+                if (row[colIdx]) {
+                    ctx.fillRect(~~(currX + colIdx * size), ~~lineY, size, size)
                 }
             }
             addX = Math.max(addX, row.length * size)
-            currY += size
+            lineY += size
         }
         currX += size + addX
+    }
+}
+
+export const renderFontCentered = (
+    ctx: CanvasRenderingContext2D,
+    str: string,
+    size: number,
+    cx: number,
+    y: number,
+    color?: string,
+    shadowColor?: string,
+) => {
+    const lines = str.split("\n")
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]
+        const w = measureFont(line, size)
+        const lx = ~~(cx - w / 2)
+        const ly = ~~(y + i * (size * 6 + 1))
+        if (shadowColor) {
+            ctx.fillStyle = shadowColor
+            renderFont(ctx, line, size, lx + 1, ly + 1)
+        }
+        if (color) {
+            ctx.fillStyle = color
+        }
+        renderFont(ctx, line, size, lx, ly)
     }
 }
 
 // build cache
 const letterCache: Record<string, { i: HTMLCanvasElement; w: number }> = {}
 for (const letter in letters) {
-    const fontWidth =
-        Math.max(...letters[letter].map((v) => v.length)) * FONT_SIZE
+    const fontWidth = Math.max(
+        1,
+        Math.max(...letters[letter].map((v) => v.length)) * FONT_SIZE,
+    )
     const tex = texture(
         (ctx) => {
             ctx.fillStyle = WHITE
@@ -378,8 +483,6 @@ for (const letter in letters) {
 /**
  * This is faster as it uses cached bitmap fonts generated at init time
  * But has a fixed font size.
- * WARNING: ONLY ALPHANUMERIC, '. -_%/:+x!' ALLOWED!!
- * this will not check if string contains invalid chars.
  */
 export const renderFontTex = (
     ctx: CanvasRenderingContext2D,
@@ -393,10 +496,13 @@ export const renderFontTex = (
         const chr = str[i]
         if (chr === "\n") {
             // height is always 5
-            currY += FONT_SIZE * 5 + 1
+            currY += FONT_SIZE * 5 + 2
             currX = x
         } else {
-            const font = letterCache[chr]
+            const font =
+                letterCache[chr] ??
+                letterCache[chr.toUpperCase()] ??
+                letterCache[" "]
             ctx.drawImage(font.i, ~~currX, ~~currY)
             currX += font.w + FONT_SIZE
         }

@@ -2,10 +2,11 @@ import { cam } from "./cam"
 import { addRenderComp } from "./components/render"
 import { BROWN, HEIGHT, WIDTH } from "./const"
 
-let unloadRender: () => void
+let unloadRender: (() => void) | undefined
 
 export const unloadFloor = () => {
-    unloadRender()
+    unloadRender?.()
+    unloadRender = undefined
 }
 
 const rock0Pos = [
@@ -21,6 +22,7 @@ const rock1Pos = [
 ]
 
 export const loadFloor = () => {
+    unloadFloor()
     unloadRender = addRenderComp((ctx, assets) => {
         // base
         ctx.fillStyle = BROWN

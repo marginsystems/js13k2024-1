@@ -7,8 +7,8 @@ import { loadHero, unloadHero } from "./hero"
 import { loadHud, unloadHud } from "./hud"
 import { loadMob, unloadMob } from "./mob"
 import { Observable } from "./observables"
-import { playTheme, stopTheme } from "./sound"
-import { resetStats } from "./stat"
+import { playTheme, setMusicDim, stopTheme } from "./sound"
+import { recordRunBest, resetStats, submitOwaScore } from "./stat"
 import { loadText, unloadText } from "./text"
 import { loadWeapon, unloadWeapon } from "./weapon"
 
@@ -17,14 +17,18 @@ export const enum Scene {
     title,
     gameplay,
     powerup,
+    paused,
     gameover,
 }
 
-let scene: Scene
+let scene: Scene = Scene.title
+let entitiesLoaded = false
 obsStart(Observable.scene)
 
 const unloadGameEntities = () => {
-    if (scene === Scene.gameplay) {
+    if (entitiesLoaded) {
+        entitiesLoaded = false
+        physicsPause(false)
         unloadCam()
         unloadFloor()
         unloadMob()
@@ -37,6 +41,7 @@ const unloadGameEntities = () => {
 }
 
 const loadGameEntities = () => {
+    unloadGameEntities()
     // order matters
     loadCam()
     loadFloor()
@@ -46,29 +51,34 @@ const loadGameEntities = () => {
     loadWeapon()
     loadText()
     loadHud()
+    entitiesLoaded = true
 }
 
 export const loadIntro = () => {
     unloadGameEntities()
-    scene = Scene.intro
+    scene = Scene.title
     obsEmit(Observable.scene, scene)
 }
 
 export const loadTitle = () => {
+    stopTheme()
     unloadGameEntities()
     scene = Scene.title
     obsEmit(Observable.scene, scene)
 }
 
 export const startGame = () => {
+    resetStats()
     loadGameEntities()
+    physicsPause(false)
     scene = Scene.gameplay
     obsEmit(Observable.scene, scene)
-    resetStats()
     playTheme()
 }
 
 export const endGame = () => {
+    submitOwaScore()
+    recordRunBest()
     unloadGameEntities()
     scene = Scene.gameover
     obsEmit(Observable.scene, scene)
@@ -77,11 +87,29 @@ export const endGame = () => {
 
 export const powerupMenu = () => {
     physicsPause(true)
+    setMusicDim(true)
     scene = Scene.powerup
     obsEmit(Observable.scene, scene)
 }
 
+export const pauseGame = () => {
+    if (scene !== Scene.gameplay) return
+    physicsPause(true)
+    setMusicDim(true)
+    scene = Scene.paused
+    obsEmit(Observable.scene, scene)
+}
+
+export const unpauseGame = () => {
+    if (scene !== Scene.paused) return
+    physicsPause(false)
+    setMusicDim(false)
+    scene = Scene.gameplay
+    obsEmit(Observable.scene, scene)
+}
+
 export const prerpareDeathScene = () => {
+    submitOwaScore()
     unloadHud()
     unloadWeapon()
     unloadCam()
@@ -91,6 +119,7 @@ export const prerpareDeathScene = () => {
 
 export const resumeGame = () => {
     physicsPause(false)
+    setMusicDim(false)
     scene = Scene.gameplay
     obsEmit(Observable.scene, scene)
 }

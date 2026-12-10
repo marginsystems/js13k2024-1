@@ -108,33 +108,48 @@ export const powerupSprite = (powerup: Powerup, assets: Assets) => {
 export const powerupText = (powerup: Powerup) => {
     switch (powerup) {
         case Powerup.bulletDamage:
-            return "++BULLET DMG"
+            return "BULLET\n++DMG"
         case Powerup.bulletFireRate:
-            return "SHOOT FASTER"
+            return "BULLET\nFASTER"
         case Powerup.maxHealth:
-            return "++MAX HEALTH"
+            return "MAX HP\n+20"
         case Powerup.auraRadius:
-            return stats.auraRadius > 0 ? "++PLASMA SIZE" : "PLASMA FIELD"
+            return stats.auraRadius > 0 ? "PLASMA\n++SIZE" : "PLASMA\nFIELD"
         case Powerup.auraDamage:
-            return "++PLASMA DMG"
+            return "PLASMA\n++DMG"
         case Powerup.auraDamageRate:
-            return "++PLASMA PWR"
+            return "PLASMA\nFASTER"
         case Powerup.orbNum:
-            return stats.orbs > 0 ? "+1 ORB" : "LASER ORB"
+            return stats.orbs > 0 ? "LASER\n+1 ORB" : "LASER\nORB"
         case Powerup.orbRadius:
-            return "LARGER SIZE"
+            return "ORB\n++REACH"
         case Powerup.orbDamage:
-            return "ORB ++DMG"
+            return "ORB\n++DMG"
         case Powerup.movementSpeed:
-            return "MOVE FASTER"
+            return "SPEED\n++MOVE"
         case Powerup.lightsaberFireRate:
-            return stats.saber ? "FASTER THROWS" : "LIGHTSABER"
+            return stats.saber ? "SABER\nFASTER" : "LIGHT\nSABER"
         case Powerup.lightsaberDamage:
-            return "++DMG"
+            return "SABER\n++DMG"
         case Powerup.magnet:
-            return "++PICKUP DIST"
+            return "MAGNET\n++RANGE"
         case Powerup.heal:
-            return "HEAL"
+            return "POTION\nHEAL HP"
+    }
+}
+
+export const powerupTag = (powerup: Powerup) => {
+    switch (powerup) {
+        case Powerup.auraRadius:
+            return stats.auraRadius > 0 ? "UPGRADE" : "NEW!"
+        case Powerup.orbNum:
+            return stats.orbs > 0 ? "NOW " + (stats.orbs + 1) : "NEW!"
+        case Powerup.lightsaberFireRate:
+            return stats.saber ? "UPGRADE" : "NEW!"
+        case Powerup.heal:
+            return "+" + HEAL_AMT + " HP"
+        default:
+            return "UPGRADE"
     }
 }
 
@@ -254,9 +269,65 @@ const isAvailable = (powerup: Powerup) => {
     }
 }
 
+const BEST_KEY = "xiicur_best_v1"
+
+export type BestRecord = {
+    score: number
+    time: number
+}
+
+let cachedBest: BestRecord = { score: 0, time: 0 }
+try {
+    const raw = localStorage.getItem(BEST_KEY)
+    if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed.score === "number") {
+            cachedBest = {
+                score: Math.max(0, ~~parsed.score),
+                time: Math.max(0, ~~(parsed.time || 0)),
+            }
+        }
+    }
+} catch {}
+
+export const getBest = () => cachedBest
+
+let lastSubmittedScore = 0
+
+export const submitOwaScore = () => {
+    const s = ~~stats.score
+    if (s <= 0 || s <= lastSubmittedScore) return
+    lastSubmittedScore = s
+    try {
+        ;(window as any).OWA?.score?.(s, { unit: "pts" })
+    } catch {}
+}
+
+export const recordRunBest = () => {
+    const s = ~~stats.score
+    const t = ~~stats.time
+    let updated = false
+    if (s > cachedBest.score) {
+        cachedBest.score = s
+        stats.newBest = true
+        updated = true
+    }
+    if (t > cachedBest.time) {
+        cachedBest.time = t
+        updated = true
+    }
+    if (updated) {
+        try {
+            localStorage.setItem(BEST_KEY, JSON.stringify(cachedBest))
+        } catch {}
+    }
+}
+
 export const stats = {
     won: false,
+    newBest: false,
     score: 0,
+    level: 1,
     /** Time passed since game session start, in seconds */
     time: 0,
     health: 0,
@@ -264,6 +335,8 @@ export const stats = {
     xp: 0,
     levelXp: 0,
     speed: 0,
+    hurtFlash: 0,
+    levelFlash: 0,
 
     bulletDmg: 0,
     bulletRate: 0,
@@ -286,13 +359,18 @@ export const stats = {
 
 export const resetStats = () => {
     stats.won = false
+    stats.newBest = false
     stats.score = 0
+    stats.level = 1
     stats.time = 0
     stats.health = INIT_HEALTH_CAP
     stats.maxHealth = INIT_HEALTH_CAP
     stats.xp = 0
     stats.levelXp = INIT_LEVEL_XP
     stats.speed = INIT_HERO_SPEED
+    stats.hurtFlash = 0
+    stats.levelFlash = 0
+    lastSubmittedScore = 0
 
     stats.bulletDmg = INIT_BULLET_DMG
     stats.bulletRate = INIT_BULLET_FIRE_RATE
@@ -316,7 +394,10 @@ export const increaseXp = () => {
     stats.xp += COIN_XP
     if (stats.xp >= stats.levelXp) {
         stats.xp -= stats.levelXp
+        stats.level += 1
         stats.levelXp += LEVEL_XP_CAP_INC
+        stats.levelFlash = 1400
+        submitOwaScore()
         powerupMenu()
         playPowerup()
     }

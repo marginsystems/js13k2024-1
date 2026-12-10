@@ -64,7 +64,7 @@ const sec = ticker(1000)
 const sec2 = ticker(500)
 const sec4 = ticker(250)
 const secf = ticker(100)
-const endGameAnim = ticker(7e3)
+const endGameAnim = ticker(2400)
 
 const frames = [0, 1, 2, 1]
 const maxFrames = frames.length
@@ -93,15 +93,19 @@ const attacks = {
 // throwaway temporary variable for optimization
 const _vec = { x: 0, y: 0 }
 
-let unloadPhysics: () => void
-let unloadRender: () => void
+let unloadPhysics: (() => void) | undefined
+let unloadRender: (() => void) | undefined
 
 export const unloadMob = () => {
-    unloadPhysics()
-    unloadRender()
+    unloadPhysics?.()
+    unloadRender?.()
+    unloadPhysics = undefined
+    unloadRender = undefined
 }
 
 export const loadMob = () => {
+    unloadMob()
+    endGameAnim.clear()
     E.x = []
     E.y = []
     E.health = []

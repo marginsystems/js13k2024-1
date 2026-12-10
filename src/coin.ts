@@ -23,15 +23,18 @@ let playPickupSound = false
 // throwaway temporary variable for optimization
 const _vec = { x: 0, y: 0 }
 
-let unloadPhysics: () => void
-let unloadRender: () => void
+let unloadPhysics: (() => void) | undefined
+let unloadRender: (() => void) | undefined
 
 export const unloadCoin = () => {
-    unloadPhysics()
-    unloadRender()
+    unloadPhysics?.()
+    unloadRender?.()
+    unloadPhysics = undefined
+    unloadRender = undefined
 }
 
 export const loadCoin = () => {
+    unloadCoin()
     E.x = []
     E.y = []
     E.active = []

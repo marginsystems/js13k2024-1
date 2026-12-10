@@ -71,15 +71,18 @@ const orbs = {
     charge: Array(MAX_ORBS_NUM).fill(0),
 }
 
-let unloadPhysics: () => void
-let unloadRender: () => void
+let unloadPhysics: (() => void) | undefined
+let unloadRender: (() => void) | undefined
 
 export const unloadWeapon = () => {
-    unloadPhysics()
-    unloadRender()
+    unloadPhysics?.()
+    unloadRender?.()
+    unloadPhysics = undefined
+    unloadRender = undefined
 }
 
 export const loadWeapon = () => {
+    unloadWeapon()
     bullets.x = []
     bullets.y = []
     bullets.dirx = []

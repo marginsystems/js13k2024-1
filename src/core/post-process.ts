@@ -20,9 +20,24 @@ import {
 
 // source: https://www.shadertoy.com/view/WsVSzV
 
-const WARP = 0.25
-const SCAN = 0.25
+const CRT_KEY = "xiicur_crt_v1"
+const WARP = 0.22
+const SCAN = 0.22
 const SCANLINE_RES = 720
+
+let crtEnabled = true
+try {
+    if (localStorage.getItem(CRT_KEY) === "0") crtEnabled = false
+} catch {}
+
+export const isCrtEnabled = () => crtEnabled
+export const toggleCrt = () => {
+    crtEnabled = !crtEnabled
+    try {
+        localStorage.setItem(CRT_KEY, crtEnabled ? "1" : "0")
+    } catch {}
+    return crtEnabled
+}
 
 // prettier-ignore
 const vertShader = `#version 300 es
@@ -42,8 +57,13 @@ precision lowp float;`+
 "in vec2 vTex;"+
 "out vec4 outColor;"+
 "uniform sampler2D uTex;"+
+"uniform float uCrt;"+
 
 "void main() {"+
+    "if (uCrt < 0.5) {"+
+        "outColor = vec4(texture(uTex, vTex).rgb, 1.0);"+
+        "return;"+
+    "}"+
     "vec2 uv = vTex;"+
     "vec2 dc = abs(0.5-uv);"+
     "dc *= dc;"+
@@ -52,13 +72,11 @@ precision lowp float;`+
     "uv.y -= 0.5; uv.y *= 1.0+(dc.x*(0.4*"+WARP+")); uv.y += 0.5;"+
 
     "if(uv.y > 1.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0)"+
-        "outColor = vec4(0.0,0.0,0.0,1.0);"+
+        "outColor = vec4(0.05,0.05,0.06,1.0);"+
     "else{"+
         "float apply = abs(sin(vTex.y*"+SCANLINE_RES+".)*0.5*"+SCAN+");"+
         "outColor = vec4(mix(texture(uTex,uv).rgb,vec3(0.0),apply),1.0);"+
     "}"+
-
-    //"outColor = texture(uTex, vTex);"+
 "}"
 
 export const setupPostProcess = (
@@ -66,10 +84,20 @@ export const setupPostProcess = (
     width: number,
     height: number,
 ) => {
-    const gl = canvas.getContext("webgl2")!
+    const gl = canvas.getContext("webgl2")
     resize(canvas, width, height)
     canvas.width = width
     canvas.height = height
+
+    if (!gl) {
+        const ctx2d = canvas.getContext("2d")!
+        ctx2d.imageSmoothingEnabled = false
+        return (srcCtx: CanvasRenderingContext2D) => {
+            ctx2d.imageSmoothingEnabled = false
+            ctx2d.drawImage(srcCtx.canvas, 0, 0, width, height)
+        }
+    }
+
     gl.viewport(0, 0, width, height)
     gl.enable(GL_BLEND)
     gl.blendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
@@ -88,12 +116,9 @@ export const setupPostProcess = (
     gl.attachShader(prg, vert)
     gl.attachShader(prg, frag)
     gl.linkProgram(prg)
-    //if (!gl.getProgramParameter(prg, GL_LINK_STATUS)) {
-    //    console.error("Failed: " + gl.getProgramInfoLog(prg))
-    //    console.error("Vert: " + gl.getShaderInfoLog(vert))
-    //    console.error("Frag: " + gl.getShaderInfoLog(frag))
-    //}
     gl.useProgram(prg)
+
+    const uCrtLoc = gl.getUniformLocation(prg, "uCrt")
 
     gl.bindVertexArray(vao)
     gl.enableVertexAttribArray(0)
@@ -118,6 +143,7 @@ export const setupPostProcess = (
     gl.texParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST)
 
     return (ctx: CanvasRenderingContext2D) => {
+        gl.uniform1f(uCrtLoc, crtEnabled ? 1.0 : 0.0)
         gl.texImage2D(
             GL_TEXTURE_2D,
             0,
@@ -126,7 +152,7 @@ export const setupPostProcess = (
             GL_UNSIGNED_BYTE,
             ctx.canvas,
         )
-        gl.clearColor(0, 0, 0, 1)
+        gl.clearColor(0.05, 0.05, 0.06, 1)
         gl.clear(GL_COLOR_BUFFER_BIT)
         gl.drawArrays(GL_TRIANGLES, 0, 6)
     }

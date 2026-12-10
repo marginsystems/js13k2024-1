@@ -1,4 +1,4 @@
-import { cam } from "./cam"
+import { cam, triggerShake } from "./cam"
 import { addPhysicsComp } from "./components/physics"
 import { addRenderComp } from "./components/render"
 import {
@@ -36,9 +36,9 @@ export const hero = {
 
 const vulnerability = ticker(VULNERABILITY_MS)
 const frameChange = ticker(SPRITE_ANIM_RATE_MS)
-const deathAnim = ticker(5e3)
-const ms200 = ticker(200)
-const s3000 = ticker(3e3)
+const deathAnim = ticker(1800)
+const ms200 = ticker(220)
+const s1400 = ticker(1400)
 
 let currentFrame = 0
 const frames = {
@@ -48,18 +48,21 @@ const frames = {
 }
 const maxFrames = frames[State.idle].length
 
-let unloadPhysics: () => void
-let unloadRender: () => void
+let unloadPhysics: (() => void) | undefined
+let unloadRender: (() => void) | undefined
 
 export const unloadHero = () => {
-    unloadPhysics()
-    unloadRender()
+    unloadPhysics?.()
+    unloadRender?.()
+    unloadPhysics = undefined
+    unloadRender = undefined
 }
 
 export const loadHero = () => {
+    unloadHero()
     hero.x = WIDTH / 2
     hero.y = HEIGHT / 2
-    stats.health = 100
+    stats.health = stats.maxHealth || 100
     state = State.idle
     pendingDamage = 0
     flipped = false
@@ -68,6 +71,8 @@ export const loadHero = () => {
     vulnerability.clear()
     frameChange.clear()
     deathAnim.clear()
+    ms200.clear()
+    s1400.clear()
 
     unloadPhysics = addPhysicsComp((dt, keys) => {
         if (state === State.dead) {
@@ -75,7 +80,7 @@ export const loadHero = () => {
                 endGame()
             }
             ms200.tick(dt)
-            s3000.tick(dt)
+            s1400.tick(dt)
             return
         }
         // movement
@@ -99,6 +104,7 @@ export const loadHero = () => {
             stats.health -= 1
             pendingDamage -= 1
             if (stats.health <= 0) {
+                stats.health = 0
                 prerpareDeathScene()
                 state = State.dead
             }
@@ -129,27 +135,25 @@ export const loadHero = () => {
             )
         } else {
             const time = deathAnim.ticks
-            // do nothing
-            if (time < 1e3) {
+            if (time < 300) {
                 ctx.drawImage(
                     frame,
                     ~~(hero.x - center - cam.x),
                     ~~(hero.y - center - cam.y),
                 )
-                // death anim
-            } else if (time < 3e3) {
+            } else if (time < 1400) {
                 ctx.drawImage(
                     frame,
                     ~~(hero.x - center - cam.x),
                     ~~(hero.y - center - cam.y),
                 )
-                const lerp = ms200.ticks / 200
+                const lerp = ms200.ticks / 220
                 ctx.strokeStyle = WHITE
                 ctx.beginPath()
                 ctx.arc(
                     hero.x + 4 - cam.x,
                     hero.y + 4 - cam.y,
-                    lerp * 20,
+                    lerp * 24,
                     0,
                     Math.PI * 2,
                 )
@@ -157,52 +161,22 @@ export const loadHero = () => {
                     playHit()
                 }
                 ctx.stroke()
-                // do nothing
             } else {
-                if (s3000.ticks === 0) {
+                if (s1400.ticks === 0) {
                     playHurt()
                 }
             }
         }
-
-        //if (DEBUG) {
-        //    // center
-        //    ctx.strokeStyle = RED
-        //    ctx.strokeRect(hero.x - cam.x, hero.y - cam.y, 1, 1)
-        //    // collision radius
-        //    ctx.strokeStyle = BLACK0
-        //    ctx.strokeRect(
-        //        hero.x - center - cam.x,
-        //        hero.y - center - cam.y,
-        //        SIZE,
-        //        SIZE,
-        //    )
-        //    // rect used for checking hero proximity(for collisions)
-        //    ctx.strokeRect(
-        //        hero.x - HERO_MOB_COLLISION_PROXIMITY / 2 - cam.x,
-        //        hero.y - HERO_MOB_COLLISION_PROXIMITY / 2 - cam.y,
-        //        HERO_MOB_COLLISION_PROXIMITY,
-        //        HERO_MOB_COLLISION_PROXIMITY,
-        //    )
-        //    // pickup radius
-        //    ctx.beginPath()
-        //    ctx.arc(
-        //        hero.x - cam.x,
-        //        hero.y - cam.y,
-        //        stats.pickupRadius,
-        //        0,
-        //        Math.PI * 2,
-        //    )
-        //    ctx.stroke()
-        //}
     })
 }
 
 export const hitHero = (amt: number) => {
-    if (!invulnerable) {
+    if (!invulnerable && state !== State.dead) {
         pendingDamage += amt
         invulnerable = true
         vulnerability.reset()
+        stats.hurtFlash = 260
+        triggerShake(2.6, 150)
         playHurt()
     }
 }

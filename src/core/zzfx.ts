@@ -20,11 +20,19 @@
 // ==/ClosureCompiler==
 
 export const zzfx = (...z)=> zzfxP(zzfxG(...z)); // generate and play sound
-export const zzfxV = .3;    // volume
+export const zzfxV = .26;   // balanced arcade volume
 export const zzfxR = 44100; // sample rate
 export const zzfxX = new AudioContext; // audio context
-export const zzfxP = (...samples)=>  // play samples
+export const zzfxMaster = zzfxX.createGain();
+zzfxMaster.connect(zzfxX.destination);
+export const zzfxMusicGain = zzfxX.createGain();
+zzfxMusicGain.connect(zzfxMaster);
+
+export const zzfxP = (...samples)=>  // play samples (SFX)
 {
+    if (zzfxX.state === "suspended") {
+        zzfxX.resume().catch(() => {})
+    }
     // create buffer and source
     let buffer = zzfxX.createBuffer(samples.length, samples[0].length, zzfxR),
         source = zzfxX.createBufferSource();
@@ -32,7 +40,22 @@ export const zzfxP = (...samples)=>  // play samples
     // copy samples to buffer and play
     samples.map((d,i)=> buffer.getChannelData(i).set(d));
     source.buffer = buffer;
-    source.connect(zzfxX.destination);
+    source.connect(zzfxMaster);
+    source.start();
+    return source;
+}
+
+export const zzfxPlayMusic = (...samples)=>  // play samples through music gain
+{
+    if (zzfxX.state === "suspended") {
+        zzfxX.resume().catch(() => {})
+    }
+    let buffer = zzfxX.createBuffer(samples.length, samples[0].length, zzfxR),
+        source = zzfxX.createBufferSource();
+
+    samples.map((d,i)=> buffer.getChannelData(i).set(d));
+    source.buffer = buffer;
+    source.connect(zzfxMusicGain);
     source.start();
     return source;
 }

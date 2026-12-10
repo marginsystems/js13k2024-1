@@ -1,4 +1,5 @@
 import { JOYSTICK_SIZE } from "../const"
+import { unlockAudio } from "../sound"
 import { clamp, limitMagnitude, type Vec2 } from "./math"
 
 export type Keys = {
@@ -15,7 +16,15 @@ export type Keys = {
     btn: {
         spc: boolean
         clk: boolean
-        //esc: boolean
+        ent: boolean
+        esc: boolean
+        pause: boolean
+        mute: boolean
+        restart: boolean
+        crt: boolean
+        k1: boolean
+        k2: boolean
+        k3: boolean
     }
     /** True only if key is just pressed (not pressed last frame) */
     btnp: {
@@ -25,7 +34,15 @@ export type Keys = {
         rt: boolean
         spc: boolean
         clk: boolean
-        //esc: boolean
+        ent: boolean
+        esc: boolean
+        pause: boolean
+        mute: boolean
+        restart: boolean
+        crt: boolean
+        k1: boolean
+        k2: boolean
+        k3: boolean
     }
 }
 
@@ -39,8 +56,16 @@ export const keys: Keys = {
     clampedTouchPos: { x: 0, y: 0 },
     btn: {
         spc: false,
-        //esc: false,
         clk: false,
+        ent: false,
+        esc: false,
+        pause: false,
+        mute: false,
+        restart: false,
+        crt: false,
+        k1: false,
+        k2: false,
+        k3: false,
     },
     btnp: {
         up: false,
@@ -49,8 +74,24 @@ export const keys: Keys = {
         rt: false,
         spc: false,
         clk: false,
-        //esc: false,
+        ent: false,
+        esc: false,
+        pause: false,
+        mute: false,
+        restart: false,
+        crt: false,
+        k1: false,
+        k2: false,
+        k3: false,
     },
+}
+
+let inputCanvas: HTMLCanvasElement | undefined
+
+export const setCursorPointer = (pointer: boolean) => {
+    if (inputCanvas) {
+        inputCanvas.style.cursor = pointer ? "pointer" : "default"
+    }
 }
 
 /**
@@ -61,9 +102,11 @@ export const initInput = (
     width: number,
     height: number,
 ) => {
+    inputCanvas = canvas
     let dirty = false
     let gamepad: Gamepad | undefined = undefined
-    const hasTouch = "ontouchstart" in window
+    const hasTouch =
+        "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0
     const dirPressed = {
         up: false,
         lf: false,
@@ -77,40 +120,99 @@ export const initInput = (
         rt: false,
         spc: false,
         clk: false,
+        ent: false,
         esc: false,
+        pause: false,
+        mute: false,
+        restart: false,
+        crt: false,
+        k1: false,
+        k2: false,
+        k3: false,
     }
 
-    const setKeyState =
-        (pressed: boolean) =>
-        ({ code }: { code: string }) => {
-            dirty = true
-            switch (code) {
-                case "ArrowUp":
-                case "KeyW":
-                    dirPressed.up = pressed
-                    break
-                case "ArrowDown":
-                case "KeyS":
-                    dirPressed.dn = pressed
-                    break
-                case "ArrowLeft":
-                case "KeyA":
-                    dirPressed.lf = pressed
-                    break
-                case "ArrowRight":
-                case "KeyD":
-                    dirPressed.rt = pressed
-                    break
-                //case "Escape":
-                //    keys.btn.esc = pressed
-                //    break
-                case "Space":
-                    keys.btn.spc = pressed
-            }
+    const updatePtr = (clientX: number, clientY: number) => {
+        const rect = canvas.getBoundingClientRect()
+        if (rect.width > 0 && rect.height > 0) {
+            keys.ptr.x = (clientX - rect.left) / rect.width
+            keys.ptr.y = (clientY - rect.top) / rect.height
         }
+    }
 
-    onkeydown = setKeyState(true)
-    onkeyup = setKeyState(false)
+    const setKeyState = (pressed: boolean) => (e: KeyboardEvent) => {
+        const { code } = e
+        if (pressed) unlockAudio()
+        if (
+            code === "ArrowUp" ||
+            code === "ArrowDown" ||
+            code === "ArrowLeft" ||
+            code === "ArrowRight" ||
+            code === "Space"
+        ) {
+            e.preventDefault()
+        }
+        dirty = true
+        switch (code) {
+            case "ArrowUp":
+            case "KeyW":
+                dirPressed.up = pressed
+                break
+            case "ArrowDown":
+            case "KeyS":
+                dirPressed.dn = pressed
+                break
+            case "ArrowLeft":
+            case "KeyA":
+                dirPressed.lf = pressed
+                break
+            case "ArrowRight":
+            case "KeyD":
+                dirPressed.rt = pressed
+                break
+            case "Space":
+                keys.btn.spc = pressed
+                break
+            case "Enter":
+            case "NumpadEnter":
+                keys.btn.ent = pressed
+                break
+            case "Escape":
+                keys.btn.esc = pressed
+                break
+            case "KeyP":
+                keys.btn.pause = pressed
+                break
+            case "KeyM":
+                keys.btn.mute = pressed
+                break
+            case "KeyR":
+                keys.btn.restart = pressed
+                break
+            case "KeyC":
+                keys.btn.crt = pressed
+                break
+            case "Digit1":
+            case "Numpad1":
+                keys.btn.k1 = pressed
+                break
+            case "Digit2":
+            case "Numpad2":
+                keys.btn.k2 = pressed
+                break
+            case "Digit3":
+            case "Numpad3":
+                keys.btn.k3 = pressed
+                break
+        }
+    }
+
+    window.addEventListener("keydown", setKeyState(true), { passive: false })
+    window.addEventListener("keyup", setKeyState(false))
+    window.addEventListener("blur", () => {
+        dirPressed.up = dirPressed.dn = dirPressed.lf = dirPressed.rt = false
+        keys.dir.x = keys.dir.y = 0
+        keys.btn.spc = keys.btn.clk = keys.btn.ent = false
+    })
 
     // not using `window` breaks chrome
     window.ongamepadconnected = (e) => {
@@ -123,17 +225,20 @@ export const initInput = (
         gamepad = undefined
     }
 
-    // prevent long touch effect on touch devices
-    // only needed if not preventing on other pointer events
     oncontextmenu = (e) => {
         e.preventDefault()
     }
 
-    canvas.onpointerdown = () => (keys.btn.clk = true)
-    canvas.onpointerup = () => (keys.btn.clk = false)
+    canvas.onpointerdown = (e) => {
+        unlockAudio()
+        updatePtr(e.clientX, e.clientY)
+        keys.btn.clk = true
+    }
+    window.addEventListener("pointerup", () => {
+        keys.btn.clk = false
+    })
     canvas.onpointermove = (e) => {
-        keys.ptr.x = e.offsetX / canvas.clientWidth
-        keys.ptr.y = e.offsetY / canvas.clientHeight
+        updatePtr(e.clientX, e.clientY)
     }
 
     if (hasTouch) {
@@ -143,13 +248,9 @@ export const initInput = (
             canvas.ontouchcancel =
                 (e) => {
                     e.preventDefault()
-                    if (keys.btn.clk) {
-                        const offset = canvas.getBoundingClientRect()
+                    if (e.touches.length > 0) {
                         const touch = e.touches[0]
-                        keys.ptr.x =
-                            (touch.clientX - offset.left) / canvas.clientWidth
-                        keys.ptr.y =
-                            (touch.clientY - offset.top) / canvas.clientHeight
+                        updatePtr(touch.clientX, touch.clientY)
                     }
                 }
     }
@@ -166,9 +267,18 @@ export const initInput = (
         }
 
         if (gamepad) {
-            keys.dir.x = gamepad.axes[0]
-            keys.dir.y = gamepad.axes[1]
-            keys.btn.spc = gamepad.buttons[0]?.pressed
+            const pads = navigator.getGamepads?.()
+            const activePad = pads?.[gamepad.index] ?? gamepad
+            if (activePad) {
+                const ax = Math.abs(activePad.axes[0]) > 0.15 ? activePad.axes[0] : 0
+                const ay = Math.abs(activePad.axes[1]) > 0.15 ? activePad.axes[1] : 0
+                if (ax !== 0 || ay !== 0) {
+                    keys.dir.x = ax
+                    keys.dir.y = ay
+                    limitMagnitude(keys.dir)
+                }
+                if (activePad.buttons[0]?.pressed) keys.btn.spc = true
+            }
         }
 
         if (hasTouch) {
@@ -209,15 +319,31 @@ export const initInput = (
         keys.btnp.lf = dirPressed.lf && !lastFrame.lf
         keys.btnp.rt = dirPressed.rt && !lastFrame.rt
         keys.btnp.clk = keys.btn.clk && !lastFrame.clk
-        //keys.btnp.esc = keys.btn.esc && !lastFrame.esc
         keys.btnp.spc = keys.btn.spc && !lastFrame.spc
+        keys.btnp.ent = keys.btn.ent && !lastFrame.ent
+        keys.btnp.esc = keys.btn.esc && !lastFrame.esc
+        keys.btnp.pause = keys.btn.pause && !lastFrame.pause
+        keys.btnp.mute = keys.btn.mute && !lastFrame.mute
+        keys.btnp.restart = keys.btn.restart && !lastFrame.restart
+        keys.btnp.crt = keys.btn.crt && !lastFrame.crt
+        keys.btnp.k1 = keys.btn.k1 && !lastFrame.k1
+        keys.btnp.k2 = keys.btn.k2 && !lastFrame.k2
+        keys.btnp.k3 = keys.btn.k3 && !lastFrame.k3
 
         lastFrame.up = dirPressed.up
         lastFrame.dn = dirPressed.dn
         lastFrame.lf = dirPressed.lf
         lastFrame.rt = dirPressed.rt
         lastFrame.clk = keys.btn.clk
-        //lastFrame.esc = keys.btn.esc
         lastFrame.spc = keys.btn.spc
+        lastFrame.ent = keys.btn.ent
+        lastFrame.esc = keys.btn.esc
+        lastFrame.pause = keys.btn.pause
+        lastFrame.mute = keys.btn.mute
+        lastFrame.restart = keys.btn.restart
+        lastFrame.crt = keys.btn.crt
+        lastFrame.k1 = keys.btn.k1
+        lastFrame.k2 = keys.btn.k2
+        lastFrame.k3 = keys.btn.k3
     }
 }

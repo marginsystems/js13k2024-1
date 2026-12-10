@@ -1,7 +1,17 @@
-import { zzfxG, zzfxP } from "./core/zzfx"
+import {
+    zzfxG,
+    zzfxMaster,
+    zzfxMusicGain,
+    zzfxP,
+    zzfxPlayMusic,
+    zzfxX,
+} from "./core/zzfx"
 import { zzfxM } from "./core/zzfxm"
 
-let musicNode: AudioBufferSourceNode
+const MUTE_KEY = "xiicur_muted_v1"
+
+let musicNode: AudioBufferSourceNode | undefined
+let themeTimer: ReturnType<typeof setTimeout> | undefined
 let theme: any
 let pickup: number[]
 let shoot: number[]
@@ -9,25 +19,75 @@ let hit: number[]
 let powerup: number[]
 let hurt: number[]
 let start: number[]
+let uiClick: number[]
+let muted = false
+
+try {
+    muted = localStorage.getItem(MUTE_KEY) === "1"
+} catch {}
+
+const applyAudioGains = () => {
+    zzfxMaster.gain.value = muted ? 0 : 1
+}
+applyAudioGains()
+
+export const unlockAudio = () => {
+    if (zzfxX.state === "suspended") {
+        zzfxX.resume().catch(() => {})
+    }
+}
+
+export const isMuted = () => muted
+
+export const toggleMute = () => {
+    muted = !muted
+    applyAudioGains()
+    try {
+        localStorage.setItem(MUTE_KEY, muted ? "1" : "0")
+    } catch {}
+    if (!muted) {
+        playUiClick()
+    }
+    return muted
+}
+
+export const setMusicDim = (dim: boolean) => {
+    zzfxMusicGain.gain.value = dim ? 0.25 : 0.85
+}
 
 export const playTheme = () => {
+    stopTheme()
+    unlockAudio()
+    setMusicDim(false)
     playStart()
-    setTimeout(() => {
-        musicNode = zzfxP(...theme)
+    themeTimer = setTimeout(() => {
+        themeTimer = undefined
+        if (!theme) return
+        musicNode = zzfxPlayMusic(...theme)
         musicNode.loop = true
-    }, 2e3)
+    }, 1400)
 }
 
 export const stopTheme = () => {
-    musicNode.stop()
+    if (themeTimer !== undefined) {
+        clearTimeout(themeTimer)
+        themeTimer = undefined
+    }
+    if (musicNode) {
+        try {
+            musicNode.stop()
+        } catch {}
+        musicNode = undefined
+    }
 }
 
-export const playPickup = () => zzfxP(pickup)
-export const playShoot = () => zzfxP(shoot)
-export const playHit = () => zzfxP(hit)
-export const playHurt = () => zzfxP(hurt)
-export const playPowerup = () => zzfxP(powerup)
-export const playStart = () => zzfxP(start)
+export const playPickup = () => !muted && pickup && zzfxP(pickup)
+export const playShoot = () => !muted && shoot && zzfxP(shoot)
+export const playHit = () => !muted && hit && zzfxP(hit)
+export const playHurt = () => !muted && hurt && zzfxP(hurt)
+export const playPowerup = () => !muted && powerup && zzfxP(powerup)
+export const playStart = () => !muted && start && zzfxP(start)
+export const playUiClick = () => !muted && uiClick && zzfxP(uiClick)
 
 // prettier-ignore
 export const loadSounds = () => {
@@ -38,4 +98,5 @@ export const loadSounds = () => {
     powerup = zzfxG(...[2.1,,139,.05,.16,.36,1,1.1,,1,357,.07,.04,,,,.2,.53,.12,.21]) // powerup
     hurt = zzfxG(...[.6,0,270,.01,,.2,3,3,,-26,,,,,,,,.05,.07]) // hurt
     start = zzfxG(...[1.6,,521,.1,.25,.34,1,3.2,,,437,.09,.02,,,,.13,.5,.27]) // Powerup 4
+    uiClick = zzfxG(...[.5,0,520,.005,.02,.04,1,1.2,4,,,,,,,,,.4]) // crisp pixel tick
 }

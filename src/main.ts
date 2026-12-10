@@ -6,7 +6,7 @@ import { resize } from "./core/canvas"
 import { initInput } from "./core/input"
 import { loop } from "./core/loop"
 import { setupPostProcess } from "./core/post-process"
-import { loadIntro } from "./scene"
+import { loadTitle } from "./scene"
 import { loadSounds } from "./sound"
 import { renderUI, updateUI } from "./ui"
 
@@ -19,15 +19,13 @@ const postProcess = setupPostProcess(canvas, WIDTH * 4, HEIGHT * 4)
 loadSounds()
 ;(async () => {
     const assets = await loadAssets()
-    // display note if device is in portrait
-    if (innerWidth < innerHeight) {
-        alert("for best experience use landscape mode")
-    }
-    loadIntro()
-    ;(onresize = () => {
+    loadTitle()
+    const onResize = () => {
         resize(offscreenCanvas, WIDTH, HEIGHT)
         resize(canvas, WIDTH * 4, HEIGHT * 4)
-    })()
+    }
+    window.addEventListener("resize", onResize)
+    onResize()
 
     loop(
         (dt) => {
